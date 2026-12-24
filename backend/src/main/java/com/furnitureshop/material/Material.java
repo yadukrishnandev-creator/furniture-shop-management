@@ -37,6 +37,9 @@ public class Material {
     @JoinColumn(name = "branch_id", nullable = false)
     private Branch branch;
 
+    @Column(name = "branch_id", insertable = false, updatable = false)
+    private Long branchId;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
@@ -98,6 +101,26 @@ public class Material {
         this.updatedBy = updatedBy;
     }
 
+    public void increaseStock(BigDecimal quantity, User updatedBy) {
+        if (quantity == null || quantity.signum() <= 0) {
+            throw new IllegalArgumentException(
+                    "Stock increase must be greater than zero"
+            );
+        }
+        if (updatedBy == null) {
+            throw new IllegalArgumentException("Updated by user is required");
+        }
+        BigDecimal updatedStock = stock.add(quantity);
+        if (updatedStock.scale() > 3 ||
+                updatedStock.precision() - updatedStock.scale() > 12) {
+            throw new IllegalArgumentException(
+                    "Updated stock exceeds the supported precision or scale"
+            );
+        }
+        this.stock = updatedStock;
+        this.updatedBy = updatedBy;
+    }
+
     public Long getId() {
         return id;
     }
@@ -128,6 +151,10 @@ public class Material {
 
     public Branch getBranch() {
         return branch;
+    }
+
+    public Long getBranchId() {
+        return branchId;
     }
 
     public User getCreatedBy() {

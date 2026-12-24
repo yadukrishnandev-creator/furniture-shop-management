@@ -42,6 +42,9 @@ public class Supplier {
     @JoinColumn(name = "branch_id", nullable = false)
     private Branch branch;
 
+    @Column(name = "branch_id", insertable = false, updatable = false)
+    private Long branchId;
+
     @Column(nullable = false)
     private boolean active = true;
 
@@ -132,6 +135,10 @@ public class Supplier {
 
     public Branch getBranch() {
         return branch;
+    }
+
+    public Long getBranchId() {
+        return branchId;
     }
 
     public boolean isActive() {

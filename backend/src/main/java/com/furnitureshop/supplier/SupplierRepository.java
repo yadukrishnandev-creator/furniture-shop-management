@@ -10,4 +10,9 @@ public interface SupplierRepository extends JpaRepository<Supplier, Long> {
     List<Supplier> findByBranch_IdAndActiveTrue(Long branchId);
 
     Optional<Supplier> findByIdAndActiveTrue(Long id);
+
+    Optional<Supplier> findByIdAndBranch_IdAndActiveTrue(
+            Long id,
+            Long branchId
+    );
 }
