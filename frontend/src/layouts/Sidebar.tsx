@@ -5,6 +5,7 @@ import {
   Building2,
   Users,
   Armchair,
+  Layers3,
   Boxes,
   UserCheck,
   Receipt,
@@ -47,6 +48,12 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Products',
     to: '/products',
     icon: <Armchair className="h-4 w-4" />,
+    roles: ['ADMIN', 'BRANCH_MANAGER', 'STAFF'],
+  },
+  {
+    label: 'Materials',
+    to: '/materials',
+    icon: <Layers3 className="h-4 w-4" />,
     roles: ['ADMIN', 'BRANCH_MANAGER', 'STAFF'],
   },
   {

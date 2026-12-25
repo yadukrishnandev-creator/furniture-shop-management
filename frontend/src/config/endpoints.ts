@@ -25,6 +25,10 @@ export const API_ENDPOINTS = {
     BY_ID: (id: number) => `${API_PREFIX}/products/${id}`,
     CATEGORIES: `${API_PREFIX}/products/categories`,
   },
+  MATERIALS: {
+    BASE: `${API_PREFIX}/materials`,
+    BY_ID: (id: number) => `${API_PREFIX}/materials/${id}`,
+  },
   INVENTORY: {
     BASE: `${API_PREFIX}/inventory`,
     ADJUST: `${API_PREFIX}/inventory/adjust`,

@@ -9,6 +9,7 @@ import { DashboardPage } from '../pages/DashboardPage';
 import { BranchesPage } from '../pages/BranchesPage';
 import { UsersPage } from '../pages/UsersPage';
 import { ProductsPage } from '../pages/ProductsPage';
+import { MaterialsPage } from '../pages/MaterialsPage';
 import { InventoryPage } from '../pages/InventoryPage';
 import { CustomersPage } from '../pages/CustomersPage';
 import { SalesPage } from '../pages/SalesPage';
@@ -33,6 +34,7 @@ export const AppRoutes: React.FC = () => {
 
           {/* All authenticated staff roles */}
           <Route path="/products" element={<ProductsPage />} />
+          <Route path="/materials" element={<MaterialsPage />} />
           <Route path="/inventory" element={<InventoryPage />} />
           <Route path="/customers" element={<CustomersPage />} />
           <Route path="/sales" element={<SalesPage />} />

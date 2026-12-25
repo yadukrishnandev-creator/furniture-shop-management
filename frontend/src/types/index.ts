@@ -99,6 +99,33 @@ export interface Product {
 
 export type ProductPayload = Omit<Product, 'id' | 'totalStock' | 'createdAt'>;
 
+export interface Material {
+  id: number;
+  name: string;
+  brand: string;
+  specification: string;
+  unit: string;
+  price: number;
+  stock: number;
+  branchId: number;
+  branchName: string;
+  version: number;
+}
+
+export interface CreateMaterialPayload {
+  name: string;
+  brand: string;
+  specification: string;
+  unit: string;
+  price: number;
+  stock: number;
+  branchId: number;
+}
+
+export interface UpdateMaterialPayload extends CreateMaterialPayload {
+  version: number;
+}
+
 export interface InventoryItem {
   id: number;
   productId: number;
