@@ -11,6 +11,7 @@ public record MaterialResponse(
         String unit,
         BigDecimal price,
         BigDecimal stock,
+        BigDecimal reorderLevel,
         Long branchId,
         String branchName,
         Long version
@@ -27,6 +28,7 @@ public record MaterialResponse(
                 material.getUnit(),
                 material.getPrice(),
                 material.getStock(),
+                material.getReorderLevel(),
                 material.getBranch().getId(),
                 material.getBranch().getName(),
                 material.getVersion()

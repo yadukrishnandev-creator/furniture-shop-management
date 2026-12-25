@@ -7,6 +7,7 @@ export function normalizeApiError(error: unknown): ApiError {
     const data = error.response?.data as
       | {
           message?: string;
+          detail?: string;
           error?: string;
           errors?: Record<string, string>;
           fieldErrors?: Record<string, string>;
@@ -20,7 +21,10 @@ export function normalizeApiError(error: unknown): ApiError {
     if (status === 400) {
       return {
         status,
-        message: data?.message || 'Validation failed. Please check the submitted fields.',
+        message:
+          data?.message ||
+          data?.detail ||
+          'Validation failed. Please check the submitted fields.',
         fieldErrors,
         path: data?.path,
         timestamp: data?.timestamp,
@@ -30,21 +34,27 @@ export function normalizeApiError(error: unknown): ApiError {
     if (status === 401) {
       return {
         status,
-        message: data?.message || 'Your session has expired or credentials are invalid.',
+        message:
+          data?.message ||
+          data?.detail ||
+          'Your session has expired or credentials are invalid.',
       };
     }
 
     if (status === 403) {
       return {
         status,
-        message: data?.message || 'You do not have permission to perform this action.',
+        message:
+          data?.message ||
+          data?.detail ||
+          'You do not have permission to perform this action.',
       };
     }
 
     if (status === 404) {
       return {
         status,
-        message: data?.message || 'The requested resource was not found.',
+        message: data?.message || data?.detail || 'The requested resource was not found.',
       };
     }
 
@@ -53,6 +63,7 @@ export function normalizeApiError(error: unknown): ApiError {
         status,
         message:
           data?.message ||
+          data?.detail ||
           'A conflict occurred (e.g., duplicate record or constraint violation).',
       };
     }
@@ -62,6 +73,7 @@ export function normalizeApiError(error: unknown): ApiError {
         status,
         message:
           data?.message ||
+          data?.detail ||
           'An internal server error occurred on the backend. Please try again later.',
       };
     }
@@ -76,7 +88,7 @@ export function normalizeApiError(error: unknown): ApiError {
 
     return {
       status,
-      message: data?.message || data?.error || error.message,
+      message: data?.message || data?.detail || data?.error || error.message,
     };
   }
 

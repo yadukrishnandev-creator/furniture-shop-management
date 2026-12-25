@@ -27,7 +27,9 @@ export const API_ENDPOINTS = {
   },
   INVENTORY: {
     BASE: `${API_PREFIX}/inventory`,
+    BY_MATERIAL_ID: (materialId: number) => `${API_PREFIX}/inventory/${materialId}`,
     ADJUST: `${API_PREFIX}/inventory/adjust`,
+    ISSUE: `${API_PREFIX}/inventory/issue`,
     LOW_STOCK: `${API_PREFIX}/inventory/low-stock`,
     TRANSACTIONS: `${API_PREFIX}/inventory/transactions`,
   },

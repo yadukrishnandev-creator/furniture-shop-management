@@ -110,7 +110,6 @@ public class MaterialService {
                 request.specification().strip(),
                 request.unit().strip(),
                 request.price(),
-                request.stock(),
                 branch,
                 currentUser
         );
@@ -181,7 +180,7 @@ public class MaterialService {
                 request.specification().strip(),
                 request.unit().strip(),
                 request.price(),
-                request.stock(),
+                request.reorderLevel(),
                 currentUser
         );
 

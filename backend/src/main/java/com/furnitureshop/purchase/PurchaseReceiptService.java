@@ -1,7 +1,7 @@
 package com.furnitureshop.purchase;
 
-import com.furnitureshop.material.Material;
-import com.furnitureshop.material.MaterialRepository;
+import com.furnitureshop.inventory.InventoryReferenceType;
+import com.furnitureshop.inventory.InventoryService;
 import com.furnitureshop.user.User;
 import jakarta.persistence.EntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -33,7 +33,7 @@ public class PurchaseReceiptService {
     private final PurchaseItemRepository purchaseItemRepository;
     private final PurchaseReceiptRepository receiptRepository;
     private final PurchaseReceiptItemRepository receiptItemRepository;
-    private final MaterialRepository materialRepository;
+    private final InventoryService inventoryService;
     private final EntityManager entityManager;
 
     public PurchaseReceiptService(
@@ -42,7 +42,7 @@ public class PurchaseReceiptService {
             PurchaseItemRepository purchaseItemRepository,
             PurchaseReceiptRepository receiptRepository,
             PurchaseReceiptItemRepository receiptItemRepository,
-            MaterialRepository materialRepository,
+            InventoryService inventoryService,
             EntityManager entityManager
     ) {
         this.purchaseService = purchaseService;
@@ -50,7 +50,7 @@ public class PurchaseReceiptService {
         this.purchaseItemRepository = purchaseItemRepository;
         this.receiptRepository = receiptRepository;
         this.receiptItemRepository = receiptItemRepository;
-        this.materialRepository = materialRepository;
+        this.inventoryService = inventoryService;
         this.entityManager = entityManager;
     }
 
@@ -73,7 +73,7 @@ public class PurchaseReceiptService {
 
         String requestHash = requestHash(purchaseId, request);
         PurchaseReceipt priorReceipt = receiptRepository
-                .findByIdempotencyKey(idempotencyKey)
+                .findByIdempotencyKeyForUpdate(idempotencyKey)
                 .orElse(null);
         if (priorReceipt != null) {
             if (!priorReceipt.getPurchase().getId().equals(purchaseId)
@@ -115,24 +115,6 @@ public class PurchaseReceiptService {
             );
         }
 
-        Map<Long, Material> lockedMaterials = new HashMap<>();
-        List<PurchaseItem> receivedItems = requestItemIds.stream()
-                .map(itemById::get)
-                .sorted(Comparator.comparing(item -> item.getMaterialId()))
-                .toList();
-        for (PurchaseItem item : receivedItems) {
-            Material material = materialRepository
-                    .findByIdAndBranchIdForUpdate(
-                            item.getMaterialId(),
-                            purchase.getBranch().getId()
-                    )
-                    .orElseThrow(() -> new ResponseStatusException(
-                            HttpStatus.CONFLICT,
-                            "Purchase material no longer exists in its branch"
-                    ));
-            lockedMaterials.put(material.getId(), material);
-        }
-
         PurchaseReceipt receipt = new PurchaseReceipt(
                 purchase,
                 idempotencyKey,
@@ -149,15 +131,25 @@ public class PurchaseReceiptService {
             );
         }
 
-        for (ReceivePurchaseItemRequest requestedItem : request.items()) {
+        List<ReceivePurchaseItemRequest> orderedItems = request.items().stream()
+                .sorted(Comparator.comparing(requestedItem ->
+                        itemById.get(requestedItem.purchaseItemId()).getMaterialId()))
+                .toList();
+        for (ReceivePurchaseItemRequest requestedItem : orderedItems) {
             PurchaseItem item = itemById.get(requestedItem.purchaseItemId());
             try {
                 item.receive(requestedItem.quantityReceived());
             } catch (IllegalArgumentException exception) {
                 throw PurchaseService.conflict(exception.getMessage(), exception);
             }
-            lockedMaterials.get(item.getMaterialId())
-                    .increaseStock(requestedItem.quantityReceived(), user);
+            inventoryService.stockIn(
+                    purchase.getBranch().getId(),
+                    item.getMaterialId(),
+                    requestedItem.quantityReceived(),
+                    InventoryReferenceType.PURCHASE_RECEIPT,
+                    receipt.getId(),
+                    username
+            );
             receiptItemRepository.save(new PurchaseReceiptItem(
                     receipt,
                     item,
@@ -172,7 +164,6 @@ public class PurchaseReceiptService {
         receiptItemRepository.flush();
         purchaseRepository.flush();
         purchaseItemRepository.flush();
-        materialRepository.flush();
         entityManager.refresh(receipt);
         return receiptResponse(receipt);
     }

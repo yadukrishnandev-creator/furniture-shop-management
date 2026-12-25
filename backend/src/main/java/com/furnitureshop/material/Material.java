@@ -33,6 +33,9 @@ public class Material {
     @Column(nullable = false, precision = 15, scale = 3)
     private BigDecimal stock;
 
+    @Column(name = "reorder_level", nullable = false, precision = 15, scale = 3)
+    private BigDecimal reorderLevel = BigDecimal.ZERO;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "branch_id", nullable = false)
     private Branch branch;
@@ -68,7 +71,6 @@ public class Material {
             String specification,
             String unit,
             BigDecimal price,
-            BigDecimal stock,
             Branch branch,
             User createdBy
     ) {
@@ -77,7 +79,7 @@ public class Material {
         this.specification = specification;
         this.unit = unit;
         this.price = price;
-        this.stock = stock;
+        this.stock = BigDecimal.ZERO;
         this.branch = branch;
         this.createdBy = createdBy;
         this.updatedBy = createdBy;
@@ -89,36 +91,64 @@ public class Material {
             String specification,
             String unit,
             BigDecimal price,
-            BigDecimal stock,
+            BigDecimal reorderLevel,
             User updatedBy
     ) {
+        if (reorderLevel != null) {
+            validateStockValue(reorderLevel);
+            if (reorderLevel.signum() < 0) {
+                throw new IllegalArgumentException("Reorder level cannot be negative");
+            }
+        }
         this.name = name;
         this.brand = brand;
         this.specification = specification;
         this.unit = unit;
         this.price = price;
-        this.stock = stock;
+        if (reorderLevel != null) {
+            this.reorderLevel = reorderLevel;
+        }
         this.updatedBy = updatedBy;
     }
 
     public void increaseStock(BigDecimal quantity, User updatedBy) {
+        validateStockChange(quantity, updatedBy);
+        BigDecimal updatedStock = stock.add(quantity);
+        validateStockValue(updatedStock);
+        this.stock = updatedStock;
+        this.updatedBy = updatedBy;
+    }
+
+    public void decreaseStock(BigDecimal quantity, User updatedBy) {
+        validateStockChange(quantity, updatedBy);
+        BigDecimal updatedStock = stock.subtract(quantity);
+        if (updatedStock.signum() < 0) {
+            throw new IllegalArgumentException("Insufficient stock");
+        }
+        validateStockValue(updatedStock);
+        this.stock = updatedStock;
+        this.updatedBy = updatedBy;
+    }
+
+    private static void validateStockChange(BigDecimal quantity, User updatedBy) {
         if (quantity == null || quantity.signum() <= 0) {
             throw new IllegalArgumentException(
-                    "Stock increase must be greater than zero"
+                    "Stock change quantity must be greater than zero"
             );
         }
         if (updatedBy == null) {
             throw new IllegalArgumentException("Updated by user is required");
         }
-        BigDecimal updatedStock = stock.add(quantity);
-        if (updatedStock.scale() > 3 ||
-                updatedStock.precision() - updatedStock.scale() > 12) {
+        validateStockValue(quantity);
+    }
+
+    private static void validateStockValue(BigDecimal value) {
+        if (value.scale() > 3 ||
+                value.precision() - value.scale() > 12) {
             throw new IllegalArgumentException(
                     "Updated stock exceeds the supported precision or scale"
             );
         }
-        this.stock = updatedStock;
-        this.updatedBy = updatedBy;
     }
 
     public Long getId() {
@@ -147,6 +177,10 @@ public class Material {
 
     public BigDecimal getStock() {
         return stock;
+    }
+
+    public BigDecimal getReorderLevel() {
+        return reorderLevel;
     }
 
     public Branch getBranch() {

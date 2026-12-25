@@ -1,5 +1,8 @@
 package com.furnitureshop.material;
 
+import com.furnitureshop.inventory.InventoryMaterialResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -17,6 +20,63 @@ public interface MaterialRepository
     Optional<Material> findByIdAndBranch_Id(
             Long id,
             Long branchId
+    );
+
+    @Query(
+            value = """
+                    select new com.furnitureshop.inventory.InventoryMaterialResponse(
+                        material.id,
+                        material.name,
+                        material.brand,
+                        material.specification,
+                        material.unit,
+                        material.stock,
+                        material.reorderLevel,
+                        branch.id,
+                        branch.code,
+                        branch.name
+                    )
+                    from Material material
+                    join material.branch branch
+                    where branch.active = true
+                      and (:branchId is null or branch.id = :branchId)
+                      and (:lowStockOnly = false or material.stock <= material.reorderLevel)
+                    """,
+            countQuery = """
+                    select count(material)
+                    from Material material
+                    join material.branch branch
+                    where branch.active = true
+                      and (:branchId is null or branch.id = :branchId)
+                      and (:lowStockOnly = false or material.stock <= material.reorderLevel)
+                    """
+    )
+    Page<InventoryMaterialResponse> findInventory(
+            @Param("branchId") Long branchId,
+            @Param("lowStockOnly") boolean lowStockOnly,
+            Pageable pageable
+    );
+
+    @Query("""
+            select new com.furnitureshop.inventory.InventoryMaterialResponse(
+                material.id,
+                material.name,
+                material.brand,
+                material.specification,
+                material.unit,
+                material.stock,
+                material.reorderLevel,
+                branch.id,
+                branch.code,
+                branch.name
+            )
+            from Material material
+            join material.branch branch
+            where material.id = :materialId
+              and branch.active = true
+            """)
+    Optional<InventoryMaterialResponse> findInventoryById(
+            @Param("materialId") Long materialId
     );
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -27,11 +27,6 @@ public record CreateMaterialRequest(
         @Digits(integer = 12, fraction = 2)
         BigDecimal price,
 
-        @NotNull(message = "Stock is required")
-        @PositiveOrZero(message = "Stock cannot be negative")
-        @Digits(integer = 12, fraction = 3)
-        BigDecimal stock,
-
         @NotNull(message = "Branch ID is required")
         @Positive(message = "Invalid branch ID")
         Long branchId

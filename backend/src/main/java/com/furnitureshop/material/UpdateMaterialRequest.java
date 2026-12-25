@@ -37,6 +37,10 @@ public record UpdateMaterialRequest(
         @Digits(integer = 12, fraction = 3)
         BigDecimal stock,
 
+        @PositiveOrZero(message = "Reorder level cannot be negative")
+        @Digits(integer = 12, fraction = 3)
+        BigDecimal reorderLevel,
+
         @NotNull(message = "Branch ID is required")
         @Positive(message = "Invalid branch ID")
         Long branchId,

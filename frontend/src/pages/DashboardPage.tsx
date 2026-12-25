@@ -175,7 +175,7 @@ export const DashboardPage: React.FC = () => {
         </Card>
 
         <Card
-          title="Low-Stock Products"
+          title="Low-Stock Materials"
           subtitle="Requires restocking attention"
           action={
             <Link

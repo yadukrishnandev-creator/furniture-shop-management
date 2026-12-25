@@ -100,43 +100,64 @@ export interface Product {
 export type ProductPayload = Omit<Product, 'id' | 'totalStock' | 'createdAt'>;
 
 export interface InventoryItem {
-  id: number;
-  productId: number;
-  productSku: string;
-  productName: string;
-  category: string;
-  branchId: number;
-  branchName: string;
-  quantity: number;
+  materialId: number;
+  name: string;
+  brand: string;
+  specification: string;
+  unit: string;
+  stock: number;
   reorderLevel: number;
-  unitPrice: number;
-  updatedAt: string;
+  branchId: number;
+  branchCode: string;
+  branchName: string;
 }
 
-export type InventoryTransactionType = 'RESTOCK' | 'SALE' | 'ADJUSTMENT' | 'RETURN';
+export interface PageResponse<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+  first: boolean;
+  last: boolean;
+}
+
+export type InventoryTransactionType =
+  | 'STOCK_IN'
+  | 'STOCK_OUT'
+  | 'RECEIPT'
+  | 'ADJUSTMENT'
+  | 'SALE'
+  | 'RETURN'
+  | 'OPENING_BALANCE'
+  | 'TRANSFER_IN'
+  | 'TRANSFER_OUT';
 
 export interface InventoryTransaction {
   id: number;
-  productId: number;
-  productSku: string;
-  productName: string;
+  materialId: number;
   branchId: number;
-  branchName: string;
-  type: InventoryTransactionType;
-  quantityChange: number;
-  previousQuantity: number;
-  newQuantity: number;
-  reason: string;
-  performedBy: string;
-  createdAt: string;
+  transactionType: InventoryTransactionType;
+  quantity: number;
+  previousStock: number;
+  newStock: number;
+  referenceType: string | null;
+  referenceId: number | null;
+  reason: string | null;
+  createdAt: string | null;
 }
 
-export interface StockAdjustmentPayload {
+export interface InventoryAdjustmentPayload {
   branchId: number;
-  productId: number;
-  type: 'RESTOCK' | 'ADJUSTMENT' | 'RETURN';
+  materialId: number;
   quantityChange: number;
   reason: string;
+}
+
+export interface MaterialIssuePayload {
+  branchId: number;
+  materialId: number;
+  quantity: number;
 }
 
 export interface Customer {
@@ -222,7 +243,18 @@ export interface DashboardSummary {
   lowStockCount: number;
   monthlySales: MonthlySalesPoint[];
   recentTransactions: SaleOrder[];
-  lowStockItems: InventoryItem[];
+  lowStockItems: DashboardLowStockItem[];
+}
+
+export interface DashboardLowStockItem {
+  id: number;
+  productId: number;
+  productSku: string;
+  productName: string;
+  branchId: number;
+  branchName: string;
+  quantity: number;
+  reorderLevel: number;
 }
 
 export interface DailySalesReportRow {
