@@ -94,10 +94,111 @@ export interface Product {
   dimensions?: string;
   active: boolean;
   totalStock?: number;
+  branchId?: number | null;
+  branchQuantity?: number | null;
   createdAt?: string;
+  updatedAt?: string;
+  createdBy?: string;
+  updatedBy?: string;
+  version?: number;
 }
 
-export type ProductPayload = Omit<Product, 'id' | 'totalStock' | 'createdAt'>;
+export type ProductPayload = Omit<
+  Product,
+  | 'id'
+  | 'totalStock'
+  | 'branchId'
+  | 'branchQuantity'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'createdBy'
+  | 'updatedBy'
+  | 'version'
+>;
+
+export interface ProductBranchAssignment {
+  branchId: number;
+  productId: number;
+  quantity: number;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ProductInventoryTransactionType =
+  | 'STOCK_IN'
+  | 'STOCK_OUT'
+  | 'ADJUSTMENT';
+
+export type ProductInventoryReferenceType =
+  | 'PURCHASE_RECEIPT'
+  | 'SALE'
+  | 'MANUAL_RECEIPT'
+  | 'MANUAL_ISSUE'
+  | 'MANUAL_ADJUSTMENT'
+  | 'TRANSFER'
+  | 'CUSTOMER_RETURN';
+
+export interface ProductStock {
+  branchId: number;
+  branchCode: string;
+  branchName: string;
+  productId: number;
+  sku: string;
+  name: string;
+  category: ProductCategory;
+  quantity: number;
+  active: boolean;
+}
+
+export interface ProductInventoryMovement {
+  id: number;
+  branchId: number;
+  productId: number;
+  productName: string;
+  transactionType: ProductInventoryTransactionType;
+  quantity: number;
+  previousStock: number;
+  newStock: number;
+  referenceType: ProductInventoryReferenceType | null;
+  referenceId: number | null;
+  reason: string | null;
+  createdBy: string | null;
+  createdAt: string | null;
+}
+
+export interface ProductInventoryFilters {
+  branchId: number;
+  productId?: number;
+  transactionType?: ProductInventoryTransactionType;
+  fromDate?: string;
+  toDate?: string;
+  page?: number;
+  size?: number;
+}
+
+export interface ProductStockInPayload {
+  branchId: number;
+  productId: number;
+  quantity: number;
+  referenceType: 'MANUAL_RECEIPT';
+  referenceId: number;
+}
+
+export interface ProductStockOutPayload {
+  branchId: number;
+  productId: number;
+  quantity: number;
+  referenceType: 'MANUAL_ISSUE';
+  referenceId: number;
+}
+
+export interface ProductStockAdjustmentPayload {
+  branchId: number;
+  productId: number;
+  quantityChange: number;
+  reason: string;
+}
 
 export interface InventoryItem {
   materialId: number;

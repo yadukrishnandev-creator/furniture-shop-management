@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.http.HttpMethod;
 import jakarta.servlet.http.HttpServletResponse;
 
 @Configuration
@@ -27,6 +28,25 @@ public class SecurityConfig {
                                 "/api/branches",
                                 "/api/branches/**"
                         ).hasRole("ADMIN")
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/products",
+                                "/api/products/*/branches/*"
+                        ).hasRole("ADMIN")
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/api/products/*"
+                        ).hasRole("ADMIN")
+                        .requestMatchers(
+                                HttpMethod.PATCH,
+                                "/api/products/*/status"
+                        ).hasRole("ADMIN")
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/inventory/products/**"
+                        ).hasAnyRole("ADMIN", "BRANCH_MANAGER")
 
                         .anyRequest().authenticated()
                 )

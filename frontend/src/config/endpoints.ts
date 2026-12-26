@@ -23,6 +23,8 @@ export const API_ENDPOINTS = {
   PRODUCTS: {
     BASE: `${API_PREFIX}/products`,
     BY_ID: (id: number) => `${API_PREFIX}/products/${id}`,
+    BRANCH_ASSIGNMENT: (productId: number, branchId: number) =>
+      `${API_PREFIX}/products/${productId}/branches/${branchId}`,
     CATEGORIES: `${API_PREFIX}/products/categories`,
   },
   INVENTORY: {
@@ -32,6 +34,14 @@ export const API_ENDPOINTS = {
     ISSUE: `${API_PREFIX}/inventory/issue`,
     LOW_STOCK: `${API_PREFIX}/inventory/low-stock`,
     TRANSACTIONS: `${API_PREFIX}/inventory/transactions`,
+    PRODUCTS: {
+      STOCK: (productId: number) =>
+        `${API_PREFIX}/inventory/products/${productId}`,
+      TRANSACTIONS: `${API_PREFIX}/inventory/products/transactions`,
+      STOCK_IN: `${API_PREFIX}/inventory/products/stock-in`,
+      STOCK_OUT: `${API_PREFIX}/inventory/products/stock-out`,
+      ADJUST: `${API_PREFIX}/inventory/products/adjust`,
+    },
   },
   CUSTOMERS: {
     BASE: `${API_PREFIX}/customers`,

@@ -1,10 +1,18 @@
 import { apiClient } from './apiClient';
 import { API_ENDPOINTS } from '../config/endpoints';
-import { Product, ProductPayload } from '../types';
+import { Product, ProductBranchAssignment, ProductPayload } from '../types';
 import { isPreviewMode, mockProducts } from './mockData';
+import {
+  assignProductToPreviewBranch,
+  getPreviewProductQuantity,
+} from './productInventoryService';
 
 export const productService = {
-  async getAll(params?: { search?: string; category?: string }): Promise<Product[]> {
+  async getAll(params?: {
+    search?: string;
+    category?: string;
+    branchId?: number;
+  }): Promise<Product[]> {
     if (isPreviewMode()) {
       const q = params?.search?.trim().toLowerCase() || '';
       const cat = params?.category || '';
@@ -16,9 +24,33 @@ export const productService = {
           p.description.toLowerCase().includes(q);
         const matchesCat = !cat || p.category === cat;
         return matchesSearch && matchesCat;
-      });
+      }).map((product) => params?.branchId
+        ? {
+            ...product,
+            branchId: params.branchId,
+            branchQuantity: getPreviewProductQuantity(product.id, params.branchId),
+          }
+        : product);
     }
     const response = await apiClient.get<Product[]>(API_ENDPOINTS.PRODUCTS.BASE, { params });
+    return response.data;
+  },
+
+  async getById(id: number, branchId?: number): Promise<Product> {
+    if (isPreviewMode()) {
+      const product = mockProducts.find((item) => item.id === id);
+      if (!product) throw new Error('Product not found in preview data');
+      return branchId
+        ? {
+            ...product,
+            branchId,
+            branchQuantity: getPreviewProductQuantity(product.id, branchId),
+          }
+        : product;
+    }
+    const response = await apiClient.get<Product>(API_ENDPOINTS.PRODUCTS.BY_ID(id), {
+      params: branchId ? { branchId } : undefined,
+    });
     return response.data;
   },
 
@@ -37,7 +69,11 @@ export const productService = {
     return response.data;
   },
 
-  async update(id: number, payload: ProductPayload): Promise<Product> {
+  async update(
+    id: number,
+    payload: ProductPayload,
+    version: number
+  ): Promise<Product> {
     if (isPreviewMode()) {
       const idx = mockProducts.findIndex((p) => p.id === id);
       if (idx !== -1) {
@@ -46,7 +82,23 @@ export const productService = {
       }
       throw new Error('Product not found in preview data');
     }
-    const response = await apiClient.put<Product>(API_ENDPOINTS.PRODUCTS.BY_ID(id), payload);
+    const response = await apiClient.put<Product>(
+      API_ENDPOINTS.PRODUCTS.BY_ID(id),
+      { ...payload, version }
+    );
+    return response.data;
+  },
+
+  async assignToBranch(
+    productId: number,
+    branchId: number
+  ): Promise<ProductBranchAssignment> {
+    if (isPreviewMode()) {
+      return assignProductToPreviewBranch(productId, branchId);
+    }
+    const response = await apiClient.post<ProductBranchAssignment>(
+      API_ENDPOINTS.PRODUCTS.BRANCH_ASSIGNMENT(productId, branchId)
+    );
     return response.data;
   },
 };

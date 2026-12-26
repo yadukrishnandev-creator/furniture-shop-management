@@ -4,6 +4,7 @@ import com.furnitureshop.branch.Branch;
 import com.furnitureshop.branch.BranchRepository;
 import com.furnitureshop.material.Material;
 import com.furnitureshop.material.MaterialRepository;
+import com.furnitureshop.product.ProductBranchInventoryRepository;
 import com.furnitureshop.user.Role;
 import com.furnitureshop.user.User;
 import com.furnitureshop.user.UserRepository;
@@ -48,6 +49,12 @@ class InventoryServiceTest {
 
     @Mock
     private InventoryTransactionRepository transactionRepository;
+
+    @Mock
+    private ProductBranchInventoryRepository productInventoryRepository;
+
+    @Mock
+    private ProductInventoryTransactionRepository productTransactionRepository;
 
     @Mock
     private EntityManager entityManager;

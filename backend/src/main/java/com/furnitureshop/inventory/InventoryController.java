@@ -21,13 +21,16 @@ import java.time.LocalDate;
 public class InventoryController {
 
     private final InventoryQueryService queryService;
+    private final ProductInventoryQueryService productQueryService;
     private final InventoryWorkflowService workflowService;
 
     public InventoryController(
             InventoryQueryService queryService,
+            ProductInventoryQueryService productQueryService,
             InventoryWorkflowService workflowService
     ) {
         this.queryService = queryService;
+        this.productQueryService = productQueryService;
         this.workflowService = workflowService;
     }
 
@@ -96,5 +99,62 @@ public class InventoryController {
             Principal principal
     ) {
         return workflowService.issueMaterial(request, principal.getName());
+    }
+
+    @GetMapping("/products/{productId}")
+    public ProductStockResponse productStock(
+            @PathVariable Long productId,
+            @RequestParam Long branchId,
+            Principal principal
+    ) {
+        return productQueryService.stock(productId, branchId, principal.getName());
+    }
+
+    @GetMapping("/products/transactions")
+    public Page<ProductInventoryMovementResponse> productTransactions(
+            @RequestParam Long branchId,
+            @RequestParam(value = "productId", required = false) Long productId,
+            @RequestParam(value = "transactionType", required = false)
+                    ProductInventoryTransactionType transactionType,
+            @RequestParam(value = "fromDate", required = false)
+                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(value = "toDate", required = false)
+                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+            @PageableDefault(size = 20) Pageable pageable,
+            Principal principal
+    ) {
+        return productQueryService.transactions(
+                branchId,
+                productId,
+                transactionType,
+                fromDate,
+                toDate,
+                pageable,
+                principal.getName()
+        );
+    }
+
+    @PostMapping("/products/stock-in")
+    public ProductInventoryMovementResponse productStockIn(
+            @Valid @RequestBody ProductStockInRequest request,
+            Principal principal
+    ) {
+        return workflowService.productStockIn(request, principal.getName());
+    }
+
+    @PostMapping("/products/stock-out")
+    public ProductInventoryMovementResponse productStockOut(
+            @Valid @RequestBody ProductStockOutRequest request,
+            Principal principal
+    ) {
+        return workflowService.productStockOut(request, principal.getName());
+    }
+
+    @PostMapping("/products/adjust")
+    public ProductInventoryMovementResponse adjustProductStock(
+            @Valid @RequestBody ProductStockAdjustmentRequest request,
+            Principal principal
+    ) {
+        return workflowService.adjustProductStock(request, principal.getName());
     }
 }

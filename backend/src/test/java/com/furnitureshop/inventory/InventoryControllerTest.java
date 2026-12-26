@@ -29,6 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class InventoryControllerTest {
 
     private final InventoryQueryService queryService = mock(InventoryQueryService.class);
+    private final ProductInventoryQueryService productQueryService =
+            mock(ProductInventoryQueryService.class);
     private final InventoryWorkflowService workflowService =
             mock(InventoryWorkflowService.class);
     private MockMvc mockMvc;
@@ -36,7 +38,11 @@ class InventoryControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new InventoryController(queryService, workflowService))
+                .standaloneSetup(new InventoryController(
+                        queryService,
+                        productQueryService,
+                        workflowService
+                ))
                 .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
                 .build();
     }
@@ -234,6 +240,112 @@ class InventoryControllerTest {
                                 """)
                         .principal(principal("staff")))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void productStockEndpointsDelegateProductDtosAndFilters() throws Exception {
+        ProductStockResponse stock = new ProductStockResponse(
+                1L,
+                "TST",
+                "Test Branch",
+                15L,
+                "SOFA-015",
+                "Oak sofa",
+                com.furnitureshop.product.ProductCategory.LIVING_ROOM,
+                8L,
+                true
+        );
+        ProductInventoryMovementResponse movement =
+                new ProductInventoryMovementResponse(
+                        30L,
+                        1L,
+                        15L,
+                        "Oak sofa",
+                        ProductInventoryTransactionType.STOCK_IN,
+                        8L,
+                        0L,
+                        8L,
+                        ProductInventoryReferenceType.MANUAL_RECEIPT,
+                        501L,
+                        null,
+                        "admin",
+                        java.time.LocalDateTime.of(2026, 1, 2, 3, 4)
+                );
+        when(productQueryService.stock(15L, 1L, "staff")).thenReturn(stock);
+        when(productQueryService.transactions(
+                eq(1L),
+                eq(15L),
+                eq(ProductInventoryTransactionType.STOCK_IN),
+                eq(java.time.LocalDate.of(2026, 1, 1)),
+                eq(java.time.LocalDate.of(2026, 1, 31)),
+                any(),
+                eq("staff")
+        )).thenReturn(new PageImpl<>(
+                List.of(movement),
+                PageRequest.of(0, 5),
+                1
+        ));
+        when(workflowService.productStockIn(
+                any(ProductStockInRequest.class),
+                eq("manager")
+        )).thenReturn(movement);
+
+        mockMvc.perform(get("/api/inventory/products/15")
+                        .param("branchId", "1")
+                        .principal(principal("staff")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.productId").value(15))
+                .andExpect(jsonPath("$.quantity").value(8));
+
+        mockMvc.perform(get("/api/inventory/products/transactions")
+                        .param("branchId", "1")
+                        .param("productId", "15")
+                        .param("transactionType", "STOCK_IN")
+                        .param("fromDate", "2026-01-01")
+                        .param("toDate", "2026-01-31")
+                        .param("size", "5")
+                        .principal(principal("staff")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].productName").value("Oak sofa"));
+
+        mockMvc.perform(post("/api/inventory/products/stock-in")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"branchId":1,"productId":15,"quantity":8,
+                                 "referenceType":"MANUAL_RECEIPT","referenceId":501}
+                                """)
+                        .principal(principal("manager")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.productId").value(15))
+                .andExpect(jsonPath("$.newStock").value(8));
+
+        verify(productQueryService).stock(15L, 1L, "staff");
+        verify(productQueryService).transactions(
+                eq(1L),
+                eq(15L),
+                eq(ProductInventoryTransactionType.STOCK_IN),
+                eq(java.time.LocalDate.of(2026, 1, 1)),
+                eq(java.time.LocalDate.of(2026, 1, 31)),
+                org.mockito.ArgumentMatchers.argThat(pageable ->
+                        pageable.getPageSize() == 5
+                ),
+                eq("staff")
+        );
+        verify(workflowService).productStockIn(
+                any(ProductStockInRequest.class),
+                eq("manager")
+        );
+    }
+
+    @Test
+    void productStockMutationRequestRequiresReference() throws Exception {
+        mockMvc.perform(post("/api/inventory/products/stock-out")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"branchId":1,"productId":15,"quantity":1}
+                                """)
+                        .principal(principal("manager")))
+                .andExpect(status().isBadRequest());
     }
 
     private static Principal principal(String username) {

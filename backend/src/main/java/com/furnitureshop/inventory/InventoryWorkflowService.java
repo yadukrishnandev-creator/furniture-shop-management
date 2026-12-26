@@ -49,6 +49,59 @@ public class InventoryWorkflowService {
         ));
     }
 
+    @Transactional
+    public ProductInventoryMovementResponse productStockIn(
+            ProductStockInRequest request,
+            String username
+    ) {
+        if (request == null) {
+            throw badRequest("Product stock-in request is required");
+        }
+        return ProductInventoryMovementResponse.from(inventoryService.productStockIn(
+                request.branchId(),
+                request.productId(),
+                request.quantity(),
+                request.referenceType(),
+                request.referenceId(),
+                username
+        ));
+    }
+
+    @Transactional
+    public ProductInventoryMovementResponse productStockOut(
+            ProductStockOutRequest request,
+            String username
+    ) {
+        if (request == null) {
+            throw badRequest("Product stock-out request is required");
+        }
+        return ProductInventoryMovementResponse.from(inventoryService.productStockOut(
+                request.branchId(),
+                request.productId(),
+                request.quantity(),
+                request.referenceType(),
+                request.referenceId(),
+                username
+        ));
+    }
+
+    @Transactional
+    public ProductInventoryMovementResponse adjustProductStock(
+            ProductStockAdjustmentRequest request,
+            String username
+    ) {
+        if (request == null) {
+            throw badRequest("Product stock adjustment request is required");
+        }
+        return ProductInventoryMovementResponse.from(inventoryService.adjustProductStock(
+                request.branchId(),
+                request.productId(),
+                request.quantityChange(),
+                request.reason(),
+                username
+        ));
+    }
+
     private static ResponseStatusException badRequest(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }

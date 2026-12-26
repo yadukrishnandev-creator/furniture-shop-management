@@ -4,6 +4,9 @@ import com.furnitureshop.branch.Branch;
 import com.furnitureshop.branch.BranchRepository;
 import com.furnitureshop.material.Material;
 import com.furnitureshop.material.MaterialRepository;
+import com.furnitureshop.product.Product;
+import com.furnitureshop.product.ProductBranchInventory;
+import com.furnitureshop.product.ProductBranchInventoryRepository;
 import com.furnitureshop.user.Role;
 import com.furnitureshop.user.User;
 import com.furnitureshop.user.UserRepository;
@@ -24,6 +27,8 @@ public class InventoryService {
     private final BranchRepository branchRepository;
     private final UserRepository userRepository;
     private final InventoryTransactionRepository transactionRepository;
+    private final ProductBranchInventoryRepository productInventoryRepository;
+    private final ProductInventoryTransactionRepository productTransactionRepository;
     private final EntityManager entityManager;
 
     public InventoryService(
@@ -31,12 +36,16 @@ public class InventoryService {
             BranchRepository branchRepository,
             UserRepository userRepository,
             InventoryTransactionRepository transactionRepository,
+            ProductBranchInventoryRepository productInventoryRepository,
+            ProductInventoryTransactionRepository productTransactionRepository,
             EntityManager entityManager
     ) {
         this.materialRepository = materialRepository;
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
         this.transactionRepository = transactionRepository;
+        this.productInventoryRepository = productInventoryRepository;
+        this.productTransactionRepository = productTransactionRepository;
         this.entityManager = entityManager;
     }
 
@@ -123,6 +132,219 @@ public class InventoryService {
                 user,
                 quantityChange.signum()
         );
+    }
+
+    @Transactional
+    public ProductInventoryTransaction productStockIn(
+            Long branchId,
+            Long productId,
+            Long quantity,
+            ProductInventoryReferenceType referenceType,
+            Long referenceId,
+            String username
+    ) {
+        User user = currentUser(username);
+        requireManager(user);
+        validateProductReference(referenceType, referenceId);
+        return applyProductMovement(
+                branchId,
+                productId,
+                quantity,
+                ProductInventoryTransactionType.STOCK_IN,
+                referenceType,
+                referenceId,
+                null,
+                user,
+                1
+        );
+    }
+
+    @Transactional
+    public ProductInventoryTransaction productStockOut(
+            Long branchId,
+            Long productId,
+            Long quantity,
+            ProductInventoryReferenceType referenceType,
+            Long referenceId,
+            String username
+    ) {
+        User user = currentUser(username);
+        requireManager(user);
+        validateProductReference(referenceType, referenceId);
+        return applyProductMovement(
+                branchId,
+                productId,
+                quantity,
+                ProductInventoryTransactionType.STOCK_OUT,
+                referenceType,
+                referenceId,
+                null,
+                user,
+                -1
+        );
+    }
+
+    @Transactional
+    public ProductInventoryTransaction adjustProductStock(
+            Long branchId,
+            Long productId,
+            Long quantityChange,
+            String reason,
+            String username
+    ) {
+        User user = currentUser(username);
+        requireManager(user);
+        if (quantityChange == null || quantityChange == 0
+                || quantityChange == Long.MIN_VALUE) {
+            throw badRequest("Adjustment quantity must be nonzero and supported");
+        }
+        String normalizedReason = normalizeProductReason(reason);
+        return applyProductMovement(
+                branchId,
+                productId,
+                Math.abs(quantityChange),
+                ProductInventoryTransactionType.ADJUSTMENT,
+                null,
+                null,
+                normalizedReason,
+                user,
+                quantityChange > 0 ? 1 : -1
+        );
+    }
+
+    private ProductInventoryTransaction applyProductMovement(
+            Long branchId,
+            Long productId,
+            Long quantity,
+            ProductInventoryTransactionType transactionType,
+            ProductInventoryReferenceType referenceType,
+            Long referenceId,
+            String reason,
+            User user,
+            int direction
+    ) {
+        requirePositiveId(branchId, "Branch ID");
+        requirePositiveId(productId, "Product ID");
+        if (quantity == null || quantity <= 0) {
+            throw badRequest("Quantity must be greater than zero");
+        }
+
+        Branch branch = accessibleBranch(user, branchId);
+        ProductBranchInventory inventory = productInventoryRepository
+                .findByBranchIdAndProductIdForUpdate(branch.getId(), productId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Product inventory not found in the requested branch"
+                ));
+        Product product = inventory.getProduct();
+        if (inventory.getBranch() == null
+                || !branch.getId().equals(inventory.getBranch().getId())
+                || product == null
+                || !productId.equals(product.getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Product inventory does not match the requested branch and product"
+            );
+        }
+
+        if (referenceId != null) {
+            ProductInventoryTransaction existing = productTransactionRepository
+                    .findByBranchIdAndProductIdAndReferenceTypeAndReferenceId(
+                            branch.getId(),
+                            productId,
+                            referenceType,
+                            referenceId
+                    )
+                    .orElse(null);
+            if (existing != null) {
+                if (existing.getTransactionType() == transactionType
+                        && existing.getQuantity() == quantity
+                        && Objects.equals(existing.getReason(), reason)) {
+                    return existing;
+                }
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "This product inventory reference was already used with a different payload"
+                );
+            }
+        }
+
+        if (!product.isActive()
+                && transactionType != ProductInventoryTransactionType.STOCK_OUT) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Inactive products cannot receive stock or be adjusted"
+            );
+        }
+
+        long previousStock = inventory.getQuantity();
+        long newStock;
+        try {
+            newStock = direction > 0
+                    ? Math.addExact(previousStock, quantity)
+                    : Math.subtractExact(previousStock, quantity);
+        } catch (ArithmeticException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Product stock exceeds the supported quantity range",
+                    exception
+            );
+        }
+        if (newStock < 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Insufficient product stock");
+        }
+
+        inventory.updateQuantity(newStock);
+        productInventoryRepository.saveAndFlush(inventory);
+        ProductInventoryTransaction movement = new ProductInventoryTransaction(
+                branch,
+                product,
+                transactionType,
+                quantity,
+                previousStock,
+                newStock,
+                referenceType,
+                referenceId,
+                reason,
+                user
+        );
+        try {
+            ProductInventoryTransaction saved =
+                    productTransactionRepository.saveAndFlush(movement);
+            entityManager.detach(saved);
+            return productTransactionRepository.findById(saved.getId())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Persisted product inventory movement could not be reloaded"
+                    ));
+        } catch (DataIntegrityViolationException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Product inventory movement conflicts with an existing reference",
+                    exception
+            );
+        }
+    }
+
+    private static void validateProductReference(
+            ProductInventoryReferenceType referenceType,
+            Long referenceId
+    ) {
+        if (referenceType == null || referenceId == null || referenceId <= 0) {
+            throw badRequest(
+                    "Product stock-in and stock-out movements require a valid business reference"
+            );
+        }
+    }
+
+    private static String normalizeProductReason(String reason) {
+        String normalizedReason = reason == null ? null : reason.strip();
+        if (normalizedReason == null || normalizedReason.isEmpty()) {
+            throw badRequest("A reason is required for product stock adjustments");
+        }
+        if (normalizedReason.length() > 1000) {
+            throw badRequest("Reason cannot exceed 1000 characters");
+        }
+        return normalizedReason;
     }
 
     private InventoryTransaction applyMovement(
