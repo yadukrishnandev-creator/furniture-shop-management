@@ -108,7 +108,10 @@ class ProductManagementIntegrationTest {
 
             assertEquals(
                     0L,
-                    productService.list(null, null, null, managerName).get(0)
+                    productService.list(null, null, null, managerName).stream()
+                            .filter(product -> product.id().equals(created.id()))
+                            .findFirst()
+                            .orElseThrow()
                             .branchQuantity()
             );
             assertThrows(
