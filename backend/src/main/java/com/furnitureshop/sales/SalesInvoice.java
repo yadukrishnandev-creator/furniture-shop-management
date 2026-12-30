@@ -1,3 +1,4 @@
+
 package com.furnitureshop.sales;
 
 import com.furnitureshop.branch.Branch;
@@ -50,7 +51,12 @@ public class SalesInvoice {
     private Long salesOrderId;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "branch_id", nullable = false, insertable = false, updatable = false)
+    @JoinColumn(
+            name = "branch_id",
+            nullable = false,
+            insertable = false,
+            updatable = false
+    )
     private Branch branch;
 
     @Column(name = "branch_id", nullable = false)
@@ -129,12 +135,29 @@ public class SalesInvoice {
             BigDecimal grandTotal,
             User issuedBy
     ) {
-        this.salesOrder = Objects.requireNonNull(salesOrder, "Sales order is required");
-        this.salesOrderId = Objects.requireNonNull(salesOrder.getId(), "Order must be persisted");
-        this.branchId = Objects.requireNonNull(salesOrder.getBranchId(), "Order branch is required");
-        this.invoiceNumber = Objects.requireNonNull(invoiceNumber, "Invoice number is required");
-        this.fiscalPeriod = Objects.requireNonNull(fiscalPeriod, "Fiscal period is required");
+        this.salesOrder = Objects.requireNonNull(
+                salesOrder,
+                "Sales order is required"
+        );
+        this.salesOrderId = Objects.requireNonNull(
+                salesOrder.getId(),
+                "Order must be persisted"
+        );
+        this.branchId = Objects.requireNonNull(
+                salesOrder.getBranchId(),
+                "Order branch is required"
+        );
+
+        this.invoiceNumber = Objects.requireNonNull(
+                invoiceNumber,
+                "Invoice number is required"
+        );
+        this.fiscalPeriod = Objects.requireNonNull(
+                fiscalPeriod,
+                "Fiscal period is required"
+        );
         this.sequenceNumber = sequenceNumber;
+
         this.branchCodeSnapshot = Objects.requireNonNull(
                 branchCodeSnapshot,
                 "Branch code snapshot is required"
@@ -147,6 +170,7 @@ public class SalesInvoice {
                 branchAddressSnapshot,
                 "Branch address snapshot is required"
         );
+
         this.customerNameSnapshot = Objects.requireNonNull(
                 customerNameSnapshot,
                 "Customer name snapshot is required"
@@ -160,11 +184,28 @@ public class SalesInvoice {
                 customerAddressSnapshot,
                 "Customer address snapshot is required"
         );
-        this.subtotal = Objects.requireNonNull(subtotal, "Subtotal is required");
-        this.discountTotal = Objects.requireNonNull(discountTotal, "Discount total is required");
-        this.taxTotal = Objects.requireNonNull(taxTotal, "Tax total is required");
-        this.grandTotal = Objects.requireNonNull(grandTotal, "Grand total is required");
-        this.issuedBy = Objects.requireNonNull(issuedBy, "Issuing user is required");
+
+        this.subtotal = Objects.requireNonNull(
+                subtotal,
+                "Subtotal is required"
+        );
+        this.discountTotal = Objects.requireNonNull(
+                discountTotal,
+                "Discount total is required"
+        );
+        this.taxTotal = Objects.requireNonNull(
+                taxTotal,
+                "Tax total is required"
+        );
+        this.grandTotal = Objects.requireNonNull(
+                grandTotal,
+                "Grand total is required"
+        );
+
+        this.issuedBy = Objects.requireNonNull(
+                issuedBy,
+                "Issuing user is required"
+        );
     }
 
     public Long getId() {

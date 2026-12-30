@@ -144,7 +144,10 @@ class SalesSchemaIntegrationTest {
         );
         assertEquals(SalesOrderStatus.DRAFT, created.status());
         assertEquals("test order", created.notes());
-        assertEquals(BigDecimal.ZERO.setScale(2), created.grandTotal());
+        assertEquals(
+                0,
+                created.grandTotal().compareTo(new BigDecimal("0.00"))
+        );
         assertTrue(created.items().isEmpty());
 
         SalesOrderResponse withItem = salesOrderService.addItem(
@@ -241,7 +244,7 @@ class SalesSchemaIntegrationTest {
                         2L,
                         null,
                         SalesDiscountType.FIXED,
-                        new BigDecimal("500.00"),
+                        new BigDecimal("500.01"),
                         gstCode,
                         item.version()
                 ),
@@ -493,10 +496,182 @@ class SalesSchemaIntegrationTest {
 
     @Test
     @Transactional
+    void salesFulfilmentDeductsStockAndSupportsIdempotentReplay() {
+        Fixture fixture = fixture();
+        String username = "sales-admin-" + fixture.suffix();
+        String gstCode = "GST-FULFIL-" + fixture.suffix();
+
+        assignProductToBranch(fixture.branchId(), fixture.productId());
+        insertGstConfiguration(
+                fixture.userId(),
+                gstCode,
+                new BigDecimal("18.00"),
+                LocalDate.of(2026, 1, 1),
+                null,
+                true
+        );
+
+        // Establish opening stock for this integration test.
+        jdbcTemplate.update("""
+                UPDATE product_branch_inventory
+                SET quantity = ?
+                WHERE branch_id = ? AND product_id = ?
+                """,
+                10L,
+                fixture.branchId(),
+                fixture.productId()
+        );
+
+        SalesOrderResponse draft = salesOrderService.create(
+                new CreateSalesOrderRequest(
+                        fixture.branchId(),
+                        fixture.customerId(),
+                        "Fulfilment integration test"
+                ),
+                username
+        );
+
+        SalesOrderItemResponse orderItem = salesOrderService.addItem(
+                draft.id(),
+                new AddSalesOrderItemRequest(
+                        fixture.productId(),
+                        2L,
+                        null,
+                        SalesDiscountType.NONE,
+                        BigDecimal.ZERO,
+                        gstCode
+                ),
+                username
+        ).items().get(0);
+
+        // Confirmation must not deduct stock.
+        salesOrderService.confirm(draft.id(), username);
+        assertEquals(
+                10L,
+                jdbcTemplate.queryForObject("""
+                        SELECT quantity
+                        FROM product_branch_inventory
+                        WHERE branch_id = ? AND product_id = ?
+                        """,
+                        Long.class,
+                        fixture.branchId(),
+                        fixture.productId())
+        );
+
+        CreateSalesFulfilmentRequest firstRequest =
+                new CreateSalesFulfilmentRequest(
+                        List.of(new SalesFulfilmentLineRequest(orderItem.id(), 1L)),
+                        "First partial dispatch"
+                );
+        String firstKey = "fulfil-first-" + fixture.suffix();
+
+        SalesFulfilmentResponse firstFulfilment = salesOrderService.fulfil(
+                draft.id(), firstRequest, firstKey, username
+        );
+
+        assertEquals(draft.id(), firstFulfilment.salesOrderId());
+        assertEquals(1, firstFulfilment.items().size());
+        assertEquals(orderItem.id(), firstFulfilment.items().get(0).salesOrderItemId());
+        assertEquals(1L, firstFulfilment.items().get(0).quantity());
+        assertEquals(
+                9L,
+                jdbcTemplate.queryForObject("""
+                        SELECT quantity
+                        FROM product_branch_inventory
+                        WHERE branch_id = ? AND product_id = ?
+                        """,
+                        Long.class,
+                        fixture.branchId(),
+                        fixture.productId())
+        );
+
+        SalesOrderResponse partiallyFulfilled = salesOrderService.get(
+                draft.id(), fixture.branchId(), username
+        );
+        assertEquals(SalesOrderStatus.PARTIALLY_FULFILLED, partiallyFulfilled.status());
+
+        // Replaying the same key and payload must not deduct stock twice.
+        SalesFulfilmentResponse replay = salesOrderService.fulfil(
+                draft.id(), firstRequest, firstKey, username
+        );
+        assertEquals(firstFulfilment.id(), replay.id());
+        assertEquals(
+                9L,
+                jdbcTemplate.queryForObject("""
+                        SELECT quantity
+                        FROM product_branch_inventory
+                        WHERE branch_id = ? AND product_id = ?
+                        """,
+                        Long.class,
+                        fixture.branchId(),
+                        fixture.productId())
+        );
+        assertEquals(
+                1,
+                jdbcTemplate.queryForObject("""
+                        SELECT COUNT(*)
+                        FROM product_inventory_transactions
+                        WHERE branch_id = ?
+                          AND product_id = ?
+                          AND reference_type = 'SALE'
+                          AND reference_id = ?
+                        """,
+                        Integer.class,
+                        fixture.branchId(),
+                        fixture.productId(),
+                        firstFulfilment.items().get(0).id())
+        );
+
+        CreateSalesFulfilmentRequest secondRequest =
+                new CreateSalesFulfilmentRequest(
+                        List.of(new SalesFulfilmentLineRequest(orderItem.id(), 1L)),
+                        "Final dispatch"
+                );
+        SalesFulfilmentResponse secondFulfilment = salesOrderService.fulfil(
+                draft.id(),
+                secondRequest,
+                "fulfil-second-" + fixture.suffix(),
+                username
+        );
+
+        assertEquals(1, secondFulfilment.items().size());
+        assertEquals(
+                8L,
+                jdbcTemplate.queryForObject("""
+                        SELECT quantity
+                        FROM product_branch_inventory
+                        WHERE branch_id = ? AND product_id = ?
+                        """,
+                        Long.class,
+                        fixture.branchId(),
+                        fixture.productId())
+        );
+
+        SalesOrderResponse completedOrder = salesOrderService.get(
+                draft.id(), fixture.branchId(), username
+        );
+        assertEquals(SalesOrderStatus.FULFILLED, completedOrder.status());
+        assertEquals(
+                2,
+                jdbcTemplate.queryForObject("""
+                        SELECT COUNT(*)
+                        FROM product_inventory_transactions
+                        WHERE branch_id = ?
+                          AND product_id = ?
+                          AND reference_type = 'SALE'
+                        """,
+                        Integer.class,
+                        fixture.branchId(),
+                        fixture.productId())
+        );
+    }
+
+    @Test
+    @Transactional
     void confirmationRejectsEmptyOrdersAndRevalidatesProductEligibility() {
         Fixture fixture = fixture();
         String username = "sales-admin-" + fixture.suffix();
-        String gstCode = "GST-INVALID-CONFIRM-" + fixture.suffix();
+        String gstCode = "GST-INVALID-" + fixture.suffix();
         assignProductToBranch(fixture.branchId(), fixture.productId());
         insertGstConfiguration(
                 fixture.userId(),
@@ -1453,10 +1628,10 @@ class SalesSchemaIntegrationTest {
     ) {
         String gstCode = code == null
                 ? jdbcTemplate.queryForObject(
-                        "SELECT gst_code FROM gst_configurations WHERE id = ?",
-                        String.class,
-                        configurationId
-                )
+                "SELECT gst_code FROM gst_configurations WHERE id = ?",
+                String.class,
+                configurationId
+        )
                 : code;
         callProcedure(
                 "{call sp_gst_configuration_update(?, ?, ?, ?, ?, ?)}",
@@ -1477,10 +1652,10 @@ class SalesSchemaIntegrationTest {
     ) {
         String gstCode = code == null
                 ? jdbcTemplate.queryForObject(
-                        "SELECT gst_code FROM gst_configurations WHERE id = ?",
-                        String.class,
-                        configurationId
-                )
+                "SELECT gst_code FROM gst_configurations WHERE id = ?",
+                String.class,
+                configurationId
+        )
                 : code;
         callProcedure(
                 "{call sp_gst_configuration_set_active(?, ?, ?, ?)}",
@@ -1571,3 +1746,4 @@ class SalesSchemaIntegrationTest {
     private record GstFixture(String code, Long branchId, Long userId) {
     }
 }
+

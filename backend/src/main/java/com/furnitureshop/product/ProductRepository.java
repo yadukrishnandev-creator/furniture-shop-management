@@ -13,6 +13,9 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     boolean existsBySkuIgnoreCase(String sku);
 
+    // Checks active status directly from the database.
+    boolean existsByIdAndActiveTrue(Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select product from Product product where product.id = :id")
     Optional<Product> findByIdForUpdate(@Param("id") Long id);

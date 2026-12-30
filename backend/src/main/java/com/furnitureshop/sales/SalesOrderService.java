@@ -186,11 +186,18 @@ public class SalesOrderService {
             throw badRequest("A sales order must contain at least one item before confirmation");
         }
 
+
         items.stream()
                 .map(item -> item.getProduct().getId())
                 .distinct()
                 .sorted()
-                .forEach(productId -> activeProductForBranch(productId, branch.getId()));
+                .forEach(productId ->
+                        validateActiveProductForConfirmation(
+                                productId,
+                                branch.getId()
+                        )
+                );
+
 
         for (SalesOrderItem item : items) {
             validateConfirmableItem(item);
@@ -264,8 +271,18 @@ public class SalesOrderService {
                 user
         );
         orderRepository.saveAndFlush(order);
-        entityManager.refresh(invoice);
-        return SalesInvoiceResponse.from(invoice, invoiceItems);
+
+        // SalesInvoice is immutable. Detach it before reloading so Hibernate
+        // can retrieve database-generated fields such as issuedAt without
+        // attempting an unsupported WRITE lock during refresh.
+        entityManager.detach(invoice);
+
+        SalesInvoice savedInvoice = invoiceRepository.findById(invoice.getId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Created invoice could not be retrieved"
+                ));
+
+        return invoiceResponse(savedInvoice);
     }
 
     @Transactional(readOnly = true)
@@ -777,6 +794,7 @@ public class SalesOrderService {
         BigDecimal grossAmount = money(unitPrice.multiply(BigDecimal.valueOf(quantity)));
         BigDecimal discountValue = money(requestedDiscount);
         BigDecimal discountAmount;
+
         switch (discountType) {
             case NONE -> {
                 if (discountValue.signum() != 0) {
@@ -849,6 +867,21 @@ public class SalesOrderService {
                         "Product is not assigned to the requested branch"
                 ));
         return product;
+    }
+
+    private void validateActiveProductForConfirmation(
+            Long productId,
+            Long branchId
+    ) {
+        if (!productRepository.existsByIdAndActiveTrue(productId)) {
+            throw badRequest("Active product not found");
+        }
+
+        productBranchInventoryRepository
+                .findByBranchIdAndProductIdForUpdate(branchId, productId)
+                .orElseThrow(() -> badRequest(
+                        "Product is not assigned to the requested branch"
+                ));
     }
 
     private void recalculate(SalesOrder order, User user) {
