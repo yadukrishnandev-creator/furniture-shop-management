@@ -34,6 +34,8 @@ dependencies {
     // Manage database tables through versioned migrations
     implementation 'org.springframework.boot:spring-boot-starter-flyway'
 
+    implementation 'org.flywaydb:flyway-core'
+
     // MySQL support for Flyway and database connectivity
     runtimeOnly 'org.flywaydb:flyway-mysql'
     runtimeOnly 'com.mysql:mysql-connector-j'
@@ -46,4 +48,6 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
 }
+
+
 
